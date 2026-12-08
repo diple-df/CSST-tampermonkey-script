@@ -221,6 +221,20 @@ You can run the check manually: Tampermonkey menu → **Check for updates**.
 
 ---
 
+### Accurate tab detection
+
+A search engine's tab strip is not always a list of links with `href`. Google's
+"All" tab is an `<a role="link">` with no `href` at all, and some engines render
+their tabs as `<button>` elements inside a form. The script now recognises both
+shapes and classifies such a tab by the current page URL instead of by its
+label, so its key stays stable when you switch between sections — "All" no
+longer disappears after you open Images.
+
+The same tab can also appear in the DOM more than once (a duplicated strip, or a
+wrapper plus its link). Hiding now applies to every node that carries the key,
+so a hidden tab really disappears instead of leaving a copy behind. The settings
+panel still shows one row per tab.
+
 ## Technical Details
 
 ### Granted Permissions

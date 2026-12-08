@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Custom Search System Tabs
 // @namespace    https://github.com/diple-df/CSST-tampermonkey-script
-// @version      1.3.5
+// @version      1.3.6
 // @description  Скрывай, переименовывай, перенаправляй и добавляй кнопки-вкладки поиска. Google, Яндекс, Bing, DuckDuckGo, Ecosia, Startpage, Brave Search и Qwant. Поддержка {query} для подстановки запроса.
 // @author       diple_df x claude
 // @match        *://duckduckgo.com/*
@@ -1756,7 +1756,21 @@
         const direct = ENGINE.classify(el);
         if (direct) return direct;
         const alt = formUrlOf(el);
-        return alt ? ENGINE.classify(el, alt) : null;
+        if (alt) return ENGINE.classify(el, alt);
+        // Вкладка-ссылка без href: так устроена «Все» в Google. Подписи
+        // вкладок зависят от языка и от текущей страницы, поэтому ключ по
+        // подписи нестабилен — «Все» пропадала при переходе в «Изображения».
+        // Адрес без параметров описывает именно «без фильтров», и webWhen
+        // движка даёт на него устойчивый 'web'.
+        if (el.tagName === 'A' && !el.hasAttribute('href')) {
+            let bare = null;
+            try { bare = new URL(location.pathname, location.origin); } catch (e) { bare = null; }
+            if (bare) {
+                const viaBare = ENGINE.classify(el, bare);
+                if (viaBare) return viaBare;
+            }
+        }
+        return null;
     }
 
     function isVisible(el) {
@@ -2179,11 +2193,12 @@
             return;
         }
 
-        const seen = new Set();
+        // Дедупликации здесь нет намеренно: одна вкладка может быть
+        // представлена несколькими узлами (копии строки вкладок, обёртка
+        // плюс ссылка). Скрывать нужно все, иначе часть остаётся видимой.
         tabEls(container).forEach(link => {
             const key = keyOf(link);
-            if (!key || seen.has(key)) return;
-            seen.add(key);
+            if (!key) return;
 
             let tabCfg = cfg.tabs[key];
             if (!tabCfg) {
@@ -4274,7 +4289,7 @@
        баннером один раз на версию. Любая ошибка гасится молча.
        ═══════════════════════════════════════════════════════════════════════ */
 
-    const SCRIPT_VERSION = '1.3.5';
+    const SCRIPT_VERSION = '1.3.6';
     const UPDATE_URL = 'https://raw.githubusercontent.com/diple-df/CSST-tampermonkey-script/main/csst_tmprmnk.user.js';
     const UPDATE_META_KEY = 'usc_update_meta';
     const UPDATE_CHECK_EVERY = 24 * 60 * 60 * 1000;   // сутки
